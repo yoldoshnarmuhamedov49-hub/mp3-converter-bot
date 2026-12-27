@@ -8,6 +8,7 @@ import sys
 from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import Update
@@ -134,6 +135,16 @@ def build_web_app(config, bot: Bot, dp: Dispatcher) -> web.Application:
     async def health(request: web.Request) -> web.Response:
         return web.json_response({"status": "ok", "mode": "webhook"})
 
+    pending_tasks: set[asyncio.Task] = set()
+
+    def _task_done(task: asyncio.Task) -> None:
+        pending_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            log.exception("Webhook update xatosi", exc_info=exc)
+
     async def webhook(request: web.Request) -> web.Response:
         if secret and request.headers.get("X-Telegram-Bot-Api-Secret-Token") != secret:
             return web.json_response({"error": "unauthorized"}, status=401)
@@ -141,7 +152,11 @@ def build_web_app(config, bot: Bot, dp: Dispatcher) -> web.Application:
             update = Update.model_validate_json(await request.text())
         except Exception:
             return web.json_response({"error": "bad update"}, status=400)
-        await dp.feed_update(bot, update)
+        # Telegramga darhol 200 qaytaramiz; konvertatsiya fon taskda davom etadi.
+        # (Aks holda uzoq konvertatsiyada Telegram timeout qilib update'ni qayta yuboradi.)
+        task = asyncio.create_task(dp.feed_update(bot, update))
+        pending_tasks.add(task)
+        task.add_done_callback(_task_done)
         return web.json_response({"ok": True})
 
     app = web.Application()
@@ -183,6 +198,8 @@ async def amain() -> None:
     bot = Bot(
         token=config.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        # Katta MP3 yuklashda Telegram so'rovi timeout bo'lmasligi uchun 180s
+        session=AiohttpSession(timeout=180),
     )
     dp = build_dispatcher(config, factory)
     try:

@@ -56,10 +56,16 @@ async def test_health_va_webhook_secret(session_factory):
                               headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"})
         assert r.status == 401
 
-        # To'g'ri secret — qabul qilinadi va handlerga boradi
+        # To'g'ri secret — qabul qilinadi; handler fon taskda ishlaydi
         r = await client.post("/webhook", data=payload,
                               headers={"X-Telegram-Bot-Api-Secret-Token": SECRET})
         assert r.status == 200
+        import asyncio
+
+        for _ in range(50):
+            if seen.get("text") == "/start":
+                break
+            await asyncio.sleep(0.1)
         assert seen.get("text") == "/start"
     finally:
         await client.close()
