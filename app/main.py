@@ -45,7 +45,7 @@ async def init_db(config) -> tuple[object, object]:
         result: dict = {}
 
         def _target():
-            result["ok"] = asyncio.run(_upgrade_async(config.database_url))
+            result["ok"] = _migrate_sync(config.database_url)
 
         t = threading.Thread(target=_target)
         t.start()
@@ -70,15 +70,14 @@ async def init_db(config) -> tuple[object, object]:
     return engine, factory
 
 
-async def _upgrade_async(database_url: str) -> bool:
+def _migrate_sync(database_url: str) -> bool:
+    """Alembic upgrade head — sinxron chaqiriladi (env.py o'zi loop yaratadi),
+    alohida threadda ishlatiladi."""
     try:
         from alembic import command
         from alembic.config import Config as AlembicConfig
 
         os.environ["DATABASE_URL"] = database_url
-        schema = os.getenv("DB_SCHEMA", "").strip()
-        if schema:
-            os.environ["DB_SCHEMA"] = schema
         cfg = AlembicConfig("alembic.ini")
         command.upgrade(cfg, "head")
         return True
