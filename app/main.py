@@ -58,6 +58,16 @@ async def init_db(config) -> tuple[object, object]:
 
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        if is_postgres and config.run_migrations:
+            # Keyingi startlarda alembic "already exists" xatosiga tushmasligi uchun stamp
+            import threading
+
+            def _stamp_target():
+                _stamp_sync(config.database_url)
+
+            t = threading.Thread(target=_stamp_target)
+            t.start()
+            t.join(timeout=60)
     # Boshlang'ich sozlamalar: to'lov matni va standart muddat
     async with factory() as session:
         if config.payment_info:
@@ -68,6 +78,20 @@ async def init_db(config) -> tuple[object, object]:
             await services.set_setting(session, services.DEFAULT_DURATION_KEY, "30")
         await session.commit()
     return engine, factory
+
+
+def _stamp_sync(database_url: str) -> bool:
+    try:
+        from alembic import command
+        from alembic.config import Config as AlembicConfig
+
+        os.environ["DATABASE_URL"] = database_url
+        cfg = AlembicConfig("alembic.ini")
+        command.stamp(cfg, "head")
+        return True
+    except Exception:
+        log.exception("Alembic stamp xatosi")
+        return False
 
 
 def _migrate_sync(database_url: str) -> bool:
