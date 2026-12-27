@@ -93,6 +93,20 @@ def test_movie_no_shell():
     assert "create_subprocess_exec" in src
 
 
+def test_db_schema_config():
+    import os
+
+    os.environ["BOT_TOKEN"] = "123456:dummy-token-for-test"
+    os.environ["ADMIN_ID"] = "999"
+    os.environ["DB_SCHEMA"] = "mp3bot"
+    from app.config import load_config
+
+    assert load_config().database_schema == "mp3bot"
+    os.environ["DB_SCHEMA"] = "bad-schema!"
+    assert load_config().database_schema == ""
+    os.environ.pop("DB_SCHEMA", None)
+
+
 def test_handlersda_inline_yoq():
     src = (__import__("pathlib").Path(__file__).parents[1] / "app" / "handlers.py").read_text(encoding="utf-8")
     assert "InlineKeyboard" not in src

@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
@@ -28,6 +29,7 @@ class Config:
     max_parallel_conversions: int = 2
     rate_limit_per_minute: int = 5
     run_migrations: bool = True
+    database_schema: str = ""  # bo'sh = public; masalan Renderda mavjud bazada alohida schema
 
     @property
     def effective_mode(self) -> str:
@@ -79,4 +81,9 @@ def load_config() -> Config:
         rate_limit_per_minute=max(1, int(os.getenv("RATE_LIMIT_PER_MINUTE", "5"))),
         run_migrations=os.getenv("RUN_MIGRATIONS", "true").strip().lower()
         not in ("false", "0", "no"),
+        database_schema=(
+            os.getenv("DB_SCHEMA", "").strip()
+            if re.fullmatch(r"[a-z_][a-z0-9_]*", os.getenv("DB_SCHEMA", "").strip())
+            else ""
+        ),
     )

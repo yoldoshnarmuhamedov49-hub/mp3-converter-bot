@@ -12,8 +12,12 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(database_url: str):
-    return create_async_engine(database_url, pool_pre_ping=True)
+def make_engine(database_url: str, schema: str = ""):
+    kwargs: dict = {"pool_pre_ping": True}
+    if schema and database_url.startswith("postgresql"):
+        # Jadvallar alohida schemaga tushadi (bitta bazani boshqa servis bilan bo'lishganda)
+        kwargs["connect_args"] = {"server_settings": {"search_path": schema}}
+    return create_async_engine(database_url, **kwargs)
 
 
 def make_session_factory(engine):

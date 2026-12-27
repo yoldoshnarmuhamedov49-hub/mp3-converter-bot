@@ -26,11 +26,19 @@ log = logging.getLogger(__name__)
 
 
 async def init_db(config) -> tuple[object, object]:
-    engine = make_engine(config.database_url)
+    engine = make_engine(config.database_url, config.database_schema)
+    if config.database_schema and config.database_url.startswith("postgresql"):
+        from sqlalchemy import text
+
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(f'CREATE SCHEMA IF NOT EXISTS "{config.database_schema}"')
+            )
     factory = make_session_factory(engine)
     is_postgres = config.database_url.startswith("postgresql")
     migrated = False
     if config.run_migrations and is_postgres:
+        os.environ["DB_SCHEMA"] = config.database_schema
         # Alembic async env o'zi event loop yaratadi; alohida threadda ishga tushiramiz:
         import threading
 
@@ -68,6 +76,9 @@ async def _upgrade_async(database_url: str) -> bool:
         from alembic.config import Config as AlembicConfig
 
         os.environ["DATABASE_URL"] = database_url
+        schema = os.getenv("DB_SCHEMA", "").strip()
+        if schema:
+            os.environ["DB_SCHEMA"] = schema
         cfg = AlembicConfig("alembic.ini")
         command.upgrade(cfg, "head")
         return True
