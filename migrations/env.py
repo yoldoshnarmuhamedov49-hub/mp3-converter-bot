@@ -11,7 +11,7 @@ from alembic import context
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.db import Base  # noqa: E402
+from app.db import Base, pg_connect_args  # noqa: E402
 from app import models  # noqa: E402,F401
 
 config = context.config
@@ -50,9 +50,7 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     url = get_url()
     schema = os.getenv("DB_SCHEMA", "").strip()
-    connect_args: dict = {}
-    if schema and url.startswith("postgresql"):
-        connect_args["server_settings"] = {"search_path": schema}
+    connect_args = pg_connect_args(url, schema)
     connectable = create_async_engine(url, poolclass=pool.NullPool, connect_args=connect_args)
     async with connectable.connect() as connection:
         if schema and url.startswith("postgresql"):

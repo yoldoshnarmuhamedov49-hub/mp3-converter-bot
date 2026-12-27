@@ -107,6 +107,17 @@ def test_db_schema_config():
     os.environ.pop("DB_SCHEMA", None)
 
 
+def test_pg_connect_args_ssl():
+    from app.db import pg_connect_args
+
+    ext = pg_connect_args("postgresql+asyncpg://u:p@dpg-x-a.virginia-postgres.render.com:5432/db", "mp3bot")
+    assert "ssl" in ext
+    assert ext["server_settings"] == {"search_path": "mp3bot"}
+    internal = pg_connect_args("postgresql+asyncpg://u:p@dpg-x-a:5432/db", "mp3bot")
+    assert "ssl" not in internal
+    assert pg_connect_args("sqlite+aiosqlite:///./x.db", "mp3bot") == {}
+
+
 def test_handlersda_inline_yoq():
     src = (__import__("pathlib").Path(__file__).parents[1] / "app" / "handlers.py").read_text(encoding="utf-8")
     assert "InlineKeyboard" not in src
